@@ -74,7 +74,8 @@ describe("라벨", () => {
   it("기본 귀속월과 납부기한", () => {
     expect(defaultPeriod("2026-12-10")).toBe("2026-11");
     expect(defaultPeriod("2027-01-05")).toBe("2026-12");
-    expect(defaultDueDate("2026-12")).toBe("2027-01-10");
+    expect(defaultDueDate("2026-12")).toBe("2027-01-11"); // 1/10 일요일
+    expect(defaultDueDate("2027-03")).toBe("2027-04-12"); // 4/10 토요일
     expect(defaultDueDate("2026-11")).toBe("2026-12-10");
   });
   it("거래처 폴더 이름", () => {
