@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { ImportSummary } from "@/lib/napbu/import";
 
@@ -19,6 +19,7 @@ export default function NapbuImportForm({ period, dueDate }: { period: string; d
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refreshing, startRefresh] = useTransition();
 
   async function run() {
     setBusy(true);
@@ -36,8 +37,10 @@ export default function NapbuImportForm({ period, dueDate }: { period: string; d
         return;
       }
       setSummary(data as ImportSummary);
-      router.push(`/admin/napbu?period=${p}`);
-      router.refresh();
+      startRefresh(() => {
+        router.push(`/admin/napbu?period=${p}`);
+        router.refresh();
+      });
     } catch {
       setError("가져오는 중 연결이 끊겼어요. 다시 눌러도 이미 가져온 파일은 중복되지 않아요.");
     } finally {
@@ -75,7 +78,7 @@ export default function NapbuImportForm({ period, dueDate }: { period: string; d
           disabled={busy || !p || !due}
           className="btn-flame focus-flame px-4 py-2 text-sm disabled:opacity-50"
         >
-          {busy ? "가져오는 중… (몇 분 걸릴 수 있어요)" : "드라이브에서 가져오기"}
+          {busy ? "가져오는 중… (몇 분 걸릴 수 있어요)" : refreshing ? "표 갱신 중…" : "드라이브에서 가져오기"}
         </button>
       </div>
       <p className="text-xs text-[#6b7280]">

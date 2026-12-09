@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ROSTER_FIELDS, ROSTER_FIELD_LABELS, type ColumnMap } from "@/lib/roster/columns";
 import type { RosterSyncResult } from "@/lib/roster/service";
@@ -14,6 +14,8 @@ export default function RosterSyncButton({ officeId, label = "명단 새로고�
   const [result, setResult] = useState<RosterSyncResult | null>(null);
   const [map, setMap] = useState<Partial<ColumnMap>>({});
   const [error, setError] = useState<string | null>(null);
+  // 반영 뒤 화면 다시 읽기(드라이브 확인 포함)는 몇 초 걸린다. 그동안 멈춘 것처럼 보이지 않게 표시한다.
+  const [refreshing, startRefresh] = useTransition();
 
   async function run(body: { columnMap?: ColumnMap; force?: boolean }) {
     setBusy(true);
@@ -31,7 +33,7 @@ export default function RosterSyncButton({ officeId, label = "명단 새로고�
       }
       setResult(data as RosterSyncResult);
       if (data.status === "needs_mapping") setMap(data.guess ?? {});
-      else router.refresh();
+      else startRefresh(() => router.refresh());
     } finally {
       setBusy(false);
     }
@@ -48,7 +50,7 @@ export default function RosterSyncButton({ officeId, label = "명단 새로고�
           onClick={() => run({})}
           className="btn-flame focus-flame px-3.5 py-1.5 text-sm disabled:opacity-50"
         >
-          {busy ? "읽는 중…" : label}
+          {busy ? "읽는 중…" : refreshing ? "화면 갱신 중…" : label}
         </button>
         <button
           type="button"
