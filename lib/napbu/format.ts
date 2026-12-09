@@ -112,5 +112,10 @@ export function defaultDueDate(period: string): string {
   const m = Number(period.slice(5, 7));
   const nextY = m === 12 ? y + 1 : y;
   const nextM = m === 12 ? 1 : m + 1;
-  return `${nextY}-${String(nextM).padStart(2, "0")}-10`;
+  // 기한이 토·일이면 다음 월요일로 미룬다(국세기본법 제5조). 공휴일은 화면에서 직접 고친다.
+  const due = new Date(Date.UTC(nextY, nextM - 1, 10));
+  const day = due.getUTCDay();
+  if (day === 6) due.setUTCDate(12);
+  if (day === 0) due.setUTCDate(11);
+  return due.toISOString().slice(0, 10);
 }
