@@ -15,6 +15,12 @@ const NAV_GROUPS = [
     { href: "/admin/analytics", label: "열람 분석" },
     { href: "/admin/customers", label: "고객 신청" },
   ],
+  // 세무사무소 거래처 명단을 바탕으로 솔라피 발송 엑셀을 만드는 묶음.
+  [
+    { href: "/admin/clients", label: "거래처 명단" },
+    { href: "/admin/napbu", label: "납부서 발송" },
+    { href: "/admin/content", label: "콘텐츠 발송" },
+  ],
 ];
 
 export default function Sidebar() {

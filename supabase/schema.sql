@@ -122,3 +122,76 @@ select
   coalesce(avg(dwell_ms), 0)::integer                 as avg_dwell_ms
 from page_views
 group by page_id;
+
+-- 2026-12-10 마이그레이션: 원천세 납부서 전달 + 콘텐츠 솔라피 엑셀.
+-- 세무사무소(offices) → 거래처(clients) → 납부서 파일(napbu_files) / 거래처 링크(napbu_links).
+-- 드라이브 폴더와는 이름이 아니라 폴더 ID로 연결한다(이름이 바뀌어도 안전).
+-- 다른 테이블과 같이 서비스 롤로만 접근하므로 RLS는 정책 없이 켠다.
+create table if not exists offices (
+  id                       uuid primary key default gen_random_uuid(),
+  name                     text not null,                 -- 세무사무소명 (납부서 엑셀의 세무사명)
+  accountant_name          text not null default '',      -- 세무사 개인 이름 (콘텐츠 엑셀의 세무사명)
+  phone                    text not null default '',      -- 직통번호
+  drive_folder_id          text unique,
+  roster_folder_id         text unique,
+  column_map               jsonb,                         -- {company, ceo, phone, bizNo}: 엑셀 머리글 이름
+  last_roster_file_id      text,
+  last_roster_file_name    text,
+  last_roster_modified_at  timestamptz,
+  last_roster_synced_at    timestamptz,
+  created_at               timestamptz not null default now()
+);
+
+alter table offices enable row level security;
+
+create table if not exists clients (
+  id               uuid primary key default gen_random_uuid(),
+  office_id        uuid not null references offices(id) on delete cascade,
+  company_name     text not null,
+  ceo_name         text not null default '',
+  phone            text not null default '',
+  biz_no           text not null check (biz_no ~ '^\d{10}$'),
+  drive_folder_id  text unique,
+  active           boolean not null default true,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
+  unique (office_id, biz_no)
+);
+
+alter table clients enable row level security;
+
+create index if not exists clients_office_idx on clients (office_id, active);
+
+create table if not exists napbu_files (
+  id             uuid primary key default gen_random_uuid(),
+  client_id      uuid not null references clients(id) on delete cascade,
+  period         text not null check (period ~ '^\d{4}-\d{2}$'),  -- 귀속월
+  drive_file_id  text not null unique,
+  blob_key       text not null,                                   -- napbu-files 버킷 안의 경로
+  original_name  text not null,
+  biz_no_found   text,
+  flag           text check (flag in ('biz_no_mismatch')),
+  imported_at    timestamptz not null default now()
+);
+
+alter table napbu_files enable row level security;
+
+create index if not exists napbu_files_client_period_idx on napbu_files (client_id, period);
+
+create table if not exists napbu_links (
+  id          uuid primary key default gen_random_uuid(),
+  client_id   uuid not null references clients(id) on delete cascade,
+  period      text not null check (period ~ '^\d{4}-\d{2}$'),
+  due_date    date not null,                                      -- 납부기한 (거래처 페이지에 표시)
+  token       text not null unique,
+  expires_at  timestamptz not null,
+  created_at  timestamptz not null default now(),
+  unique (client_id, period)
+);
+
+alter table napbu_links enable row level security;
+
+-- 납부서 PDF는 비공개 버킷에 두고, 거래처 페이지에서 받을 때만 몇 분짜리 서명 URL로 꺼낸다.
+insert into storage.buckets (id, name, public)
+values ('napbu-files', 'napbu-files', false)
+on conflict (id) do nothing;
